@@ -121,7 +121,9 @@ export function ProjectCalculation({ plan }: ProjectCalculationProps) {
                       {item.totalPrice !== null
                         ? formatMoney(item.totalPrice, plan.estimate.currency)
                         : item.totalPriceMin !== null && item.totalPriceMax !== null
-                          ? `${formatMoney(item.totalPriceMin, plan.estimate.currency)} – ${formatMoney(item.totalPriceMax, plan.estimate.currency)}`
+                          ? item.totalPriceMin === item.totalPriceMax
+                            ? formatMoney(item.totalPriceMin, plan.estimate.currency)
+                            : `${formatMoney(item.totalPriceMin, plan.estimate.currency)} – ${formatMoney(item.totalPriceMax, plan.estimate.currency)}`
                           : "Нет суммы"}
                     </strong>
                     <span>за позицию</span>
