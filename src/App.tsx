@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { NumberField } from './components/NumberField';
+import { ProjectCalculation } from './components/ProjectCalculation';
+import { buildProjectPlan } from './core/buildProjectPlan';
 import {
   ArrowLeft,
   ArrowRight,
@@ -60,17 +63,11 @@ const roomImage =
   'https://images.pexels.com/photos/7166624/pexels-photo-7166624.jpeg?auto=compress&cs=tinysrgb&h=650&w=940';
 
 const stages = [
-  { number: '01', title: 'Подготовка поверхности', date: '12–13 мая', status: 'done' },
-  { number: '02', title: 'Гидроизоляция', date: '14 мая', status: 'done' },
-  { number: '03', title: 'Укладка плитки', date: '15–17 мая', status: 'active' },
-  { number: '04', title: 'Монтаж сантехники', date: '18 мая', status: 'next' },
-  { number: '05', title: 'Финальная уборка', date: '19 мая', status: 'next' },
-];
-
-const materials = [
-  { title: 'Плитка керамогранитная', detail: 'Atlas Concorde · 14 м²', price: '35 840 ₽', color: 'sand' },
-  { title: 'Смеситель для раковины', detail: 'Grohe Start · хром', price: '8 990 ₽', color: 'silver' },
-  { title: 'Тумба под раковину', detail: 'Nero Wood · 80 см', price: '24 900 ₽', color: 'wood' },
+  { number: '01', title: 'Подготовка помещения', date: 'Перед началом работ', status: 'next' },
+  { number: '02', title: 'Проверка основания', date: 'После замеров', status: 'next' },
+  { number: '03', title: 'Подбор материалов', date: 'До закупки', status: 'next' },
+  { number: '04', title: 'Основные работы', date: 'По плану проекта', status: 'next' },
+  { number: '05', title: 'Проверка результата', date: 'После ремонта', status: 'next' },
 ];
 
 const navItems = [
@@ -184,7 +181,9 @@ function App() {
   const [draft, setDraft] = useState<ProjectDraft>(DEFAULT_DRAFT);
   const [activeTab, setActiveTab] = useState('План работ');
   const [showAllStages, setShowAllStages] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
+  const [isDownloaded, setIsDownloaded] = useState(false);
+  const [projectPlan, setProjectPlan] = useState<ReturnType<typeof buildProjectPlan> | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
 
   const updateDraft = (patch: Partial<ProjectDraft>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -224,8 +223,14 @@ function App() {
     if (index < STEP_ORDER.length - 1) {
       setWizardStep(STEP_ORDER[index + 1]);
     } else {
-      setScreen('result');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      try {
+        setProjectPlan(buildProjectPlan(draft));
+        setPlanError(null);
+        setScreen('result');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (error) {
+        setPlanError(error instanceof Error ? error.message : 'Не удалось рассчитать проект.');
+      }
     }
   };
 
@@ -236,6 +241,44 @@ function App() {
     }
     setScreen('dashboard');
     setActiveTab(label === 'Покупки' || label === 'Материалы' ? 'Материалы' : 'Услуги');
+  };
+
+  const handleDownload = () => {
+    const plan = projectPlan ?? buildProjectPlan(draft);
+    const money = (value: number | null) => value === null
+      ? 'Не рассчитано'
+      : new Intl.NumberFormat('ru-BY', { style: 'currency', currency: 'BYN' }).format(value);
+    const lines = [
+      'OMA — план проекта',
+      `Задача: ${taskLabel(draft.task)}`,
+      `Помещение: ${roomKindLabel(draft.room.kind)}`,
+      `Размеры: ${formatNumber(draft.room.lengthM)} × ${formatNumber(draft.room.widthM)} × ${formatNumber(draft.room.heightM)} м`,
+      `Площадь пола: ${formatNumber(plan.floorAreaM2)} м²`,
+      `Площадь стен: ${formatNumber(plan.wallAreaM2)} м²`,
+      '',
+      'Материалы:',
+      ...plan.materials.map((item) => {
+        const quantity = item.quantity !== null
+          ? `${item.quantity} ${item.unit}`
+          : item.quantityMin !== null && item.quantityMax !== null
+            ? `от ${item.quantityMin} до ${item.quantityMax} ${item.unit}`
+            : 'количество не рассчитано';
+        return `- ${item.name}: ${quantity}; цена за единицу: ${money(item.unitPrice)}`;
+      }),
+      '',
+      'Предупреждения:',
+      ...(plan.warnings.length ? plan.warnings.map((warning) => `- ${warning}`) : ['- Нет']),
+      '',
+      'Цены и наличие необходимо проверить в OMA перед покупкой.',
+    ];
+    const file = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const url = window.URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'oma-project-plan.txt';
+    link.click();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    setIsDownloaded(true);
   };
 
   const pageTitle = screen === 'wizard'
@@ -266,8 +309,8 @@ function App() {
           <button className="nav-item" type="button"><CircleHelp size={17} /><span>Помощь</span></button>
           <button className="nav-item" type="button"><Settings2 size={17} /><span>Настройки</span></button>
           <div className="profile-mini">
-            <div className="avatar avatar-small">АК</div>
-            <div><strong>Анна Крылова</strong><span>Мой профиль</span></div>
+            <div className="avatar avatar-small">П</div>
+            <div><strong>Профиль пользователя</strong><span>Личный кабинет</span></div>
             <ChevronDown size={15} />
           </div>
         </div>
@@ -293,8 +336,8 @@ function App() {
                 <p>Квартира на Ленинском проспекте · 4,5 м²</p>
               </div>
               <div className="hero-actions">
-                <button className={`outline-button ${isSaved ? 'saved' : ''}`} onClick={() => setIsSaved(!isSaved)} type="button">
-                  {isSaved ? <Check size={16} /> : <Download size={16} />}{isSaved ? 'Сохранено' : 'Скачать план'}
+                <button className="outline-button" onClick={handleDownload} type="button">
+                  {isDownloaded ? <Check size={16} /> : <Download size={16} />}{isDownloaded ? 'Скачать ещё раз' : 'Скачать план'}
                 </button>
                 <button className="primary-button" onClick={() => openWizard('task')} type="button"><Pencil size={16} /> Изменить проект</button>
               </div>
@@ -303,19 +346,19 @@ function App() {
             <section className="summary-grid">
               <div className="summary-card progress-card">
                 <div className="summary-label"><ClipboardList size={17} /> Прогресс проекта</div>
-                <div className="progress-row"><strong>60%</strong><span>3 из 5 этапов</span></div>
-                <div className="progress-bar"><span style={{ width: '60%' }} /></div>
-                <div className="progress-meta"><span>Начало <b>12 мая</b></span><span>Завершение <b>19 мая</b></span></div>
+                <div className="progress-row"><strong>Черновик</strong><span>5 этапов запланировано</span></div>
+                <div className="progress-bar"><span style={{ width: '0%' }} /></div>
+                <div className="progress-meta"><span>Статус <b>Не начат</b></span><span>Сроки <b>Не заданы</b></span></div>
               </div>
               <div className="summary-card">
-                <div className="summary-label"><WalletCards size={17} /> Ориентировочная стоимость</div>
-                <strong className="summary-price">97 280 ₽</strong>
-                <span className="summary-note">демонстрационные данные</span>
-                <button className="text-link" onClick={() => setActiveTab('Смета')} type="button">Смотреть смету <ArrowRight size={14} /></button>
+                <div className="summary-label"><WalletCards size={17} /> Стоимость проекта</div>
+                <strong className="summary-price">Нет сметы</strong>
+                <span className="summary-note">Рассчитайте материалы после заполнения параметров</span>
+                <button className="text-link" onClick={() => openWizard('task')} type="button">Рассчитать проект <ArrowRight size={14} /></button>
               </div>
               <div className="summary-card specialist-card">
                 <div className="summary-label"><Users size={17} /> Ваш специалист</div>
-                <div className="specialist-info"><div className="avatar avatar-specialist">АК</div><div><strong>Алексей К.</strong><span>Демонстрационный профиль</span></div><span className="online-dot" /></div>
+                <div className="specialist-info"><div className="avatar avatar-specialist">?</div><div><strong>Специалист не выбран</strong><span>Выбор после уточнения работ</span></div></div>
                 <button className="text-link" onClick={() => setActiveTab('Услуги')} type="button">Услуги специалистов <ArrowRight size={14} /></button>
               </div>
             </section>
@@ -323,7 +366,7 @@ function App() {
             <div className="content-grid">
               <section className="main-column">
                 <div className="section-heading">
-                  <div><h2>Готовый план вашего проекта</h2><p>Демонстрационный экран — реальные расчёты подключим следующим этапом</p></div>
+                  <div><h2>План работ</h2><p>Этапы и сроки уточняются после расчёта проекта.</p></div>
                   <button className="more-button" type="button" aria-label="Дополнительные действия">•••</button>
                 </div>
                 <div className="tabs">
@@ -341,7 +384,7 @@ function App() {
                   </div>
                   <div className="project-preview">
                     <div className="preview-image"><img src={bathroomImage} alt="Демонстрационная визуализация ванной комнаты" /><span className="image-label"><Sparkles size={13} /> Визуализация</span></div>
-                    <div className="preview-bottom"><div><span>Пример стоимости</span><strong>97 280 ₽</strong></div><div><span>Пример срока</span><strong>8 дней</strong></div></div>
+                    <div className="preview-bottom"><div><span>Стоимость</span><strong>Не рассчитана</strong></div><div><span>Срок</span><strong>Не задан</strong></div></div>
                   </div>
                 </div>}
                 {activeTab !== 'План работ' && <div className="tab-placeholder"><div className="placeholder-icon"><Package size={25} /></div><h3>{activeTab}</h3><p>Этот раздел подключим к каталогу и бизнес-логике следующим этапом.</p><button className="primary-button" onClick={() => openWizard(activeTab === 'Материалы' ? 'params' : 'task')} type="button">Уточнить проект <ArrowRight size={15} /></button></div>}
@@ -350,7 +393,7 @@ function App() {
               <aside className="right-column">
                 <div className="image-card"><img src={roomImage} alt="Демонстрационный интерьер ванной комнаты" /><div className="image-card-overlay"><span>Ваш проект</span><strong>Ванная комната</strong><div><span>4,5 м²</span><span>•</span><span>Современный стиль</span></div></div></div>
                 <div className="next-step-card"><div className="next-icon"><Clock3 size={17} /></div><div><span>Следующий шаг</span><strong>Уточнить параметры</strong><p>Добавьте размеры помещения для будущего расчёта</p></div><button onClick={() => openWizard('params')} aria-label="Добавить замеры" type="button"><ArrowRight size={17} /></button></div>
-                <div className="materials-card"><div className="section-heading compact"><h3>Материалы в примере</h3><button className="text-link" onClick={() => setActiveTab('Материалы')} type="button">Все <ArrowRight size={14} /></button></div>{materials.map((material) => <div className="material-row" key={material.title}><div className={`material-thumb ${material.color}`}><Package size={17} /></div><div><strong>{material.title}</strong><span>{material.detail}</span></div><b>{material.price}</b></div>)}</div>
+                <div className="materials-card"><div className="section-heading compact"><h3>Материалы</h3><button className="text-link" onClick={() => openWizard('task')} type="button">Подобрать <ArrowRight size={14} /></button></div><div className="materials-empty"><Package size={22} /><span>Заполните параметры проекта, чтобы увидеть подходящие товары из каталога OMA.</span></div></div>
               </aside>
             </div>
             <div className="tip-banner"><div className="tip-icon"><Sparkles size={18} /></div><div><strong>Сделайте проект ещё удобнее</strong><span>Добавьте замеры помещения, чтобы подготовить основу для расчёта материалов.</span></div><button className="outline-button" onClick={() => openWizard('params')} type="button">Добавить замеры <Plus size={15} /></button></div>
@@ -486,8 +529,10 @@ function App() {
                 <p className="wizard-footnote">* Площадь стен указана без вычета окон и дверей.</p>
                 <div className="wizard-result-actions"><button className="outline-button" type="button" onClick={() => openWizard('task')}><Pencil size={15} /> Изменить параметры</button><button className="primary-button" type="button" onClick={() => setScreen('dashboard')}>К панели проекта <ArrowRight size={15} /></button></div>
               </div>
-              <aside className="wizard-next-card"><span className="wizard-next-icon"><Package size={24} /></span><h2>Следующий этап</h2><p>Подключим расчёт материалов, каталог товаров ОМА и смету. Пока здесь отображаются параметры формы, а не готовый расчёт.</p><ul><li>Подбор товаров из каталога</li><li>Расчёт необходимого количества</li><li>Разделение подтверждённых и ориентировочных цен</li></ul></aside>
+              <aside className="wizard-next-card"><span className="wizard-next-icon"><Package size={24} /></span><h2>Как читать смету</h2><p>Расчёт использует доступные характеристики каталога. Если у товара не указан расход или размер упаковки, количество не вычисляется.</p><ul><li>Цены без подтверждения показаны как ориентировочные.</li><li>Наличие считается подтверждённым только при наличии соответствующей отметки.</li><li>Перед покупкой проверьте актуальную цену и остатки на сайте OMA.</li></ul></aside>
             </section>
+            {planError && <p className="wizard-plan-error" role="alert">{planError}</p>}
+            {projectPlan && <ProjectCalculation plan={projectPlan} />}
           </div>
         )}
       </main>
@@ -495,22 +540,5 @@ function App() {
   );
 }
 
-interface NumberFieldProps {
-  id: string;
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (value: number) => void;
-}
-
-function NumberField({ id, label, value, min, max, onChange }: NumberFieldProps) {
-  const valid = Number.isFinite(value) && value >= min && value <= max;
-  return <div className="wizard-field">
-    <label htmlFor={id}>{label}</label>
-    <input id={id} type="number" inputMode="decimal" min={min} max={max} step="0.1" value={Number.isFinite(value) ? value : ''} aria-invalid={!valid} aria-describedby={!valid ? `${id}-error` : undefined} onChange={(event) => onChange(event.target.value === '' ? Number.NaN : Number(event.target.value))} />
-    {!valid && <small id={`${id}-error`} className="wizard-error">Введите число от {min} до {max} м.</small>}
-  </div>;
-}
 
 export default App;

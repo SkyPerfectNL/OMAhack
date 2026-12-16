@@ -88,8 +88,10 @@ function targetSurfaceArea(input: ProjectCalculationInput, surface: Surface): nu
 function makeMaterial(product: CatalogProduct, input: ProjectCalculationInput): CalculatedMaterial {
   const coverage = getCoverageRange(product.coverage_m2_per_l);
   const packLitres = getPackLitres(product);
-  const wastePercent = Math.max(0, input.room.wastePercent ?? 10);
-  const coats = Math.max(1, Math.floor(input.coats ?? 1));
+  const wastePercent = input.room.wastePercent ?? 10;
+  const coats = Number.isFinite(input.coats) && (input.coats ?? 0) >= 1
+    ? Math.floor(input.coats as number)
+    : 1;
   const area = targetSurfaceArea(input, "walls") * (1 + wastePercent / 100) * coats;
   let quantityMin: number | null = null;
   let quantityMax: number | null = null;
@@ -152,6 +154,10 @@ export function calculateMaterials(
   catalog: CatalogProduct[],
 ): CalculatedMaterial[] {
   if (!catalog.length || !input.task) return [];
+  const wastePercent = input.room.wastePercent ?? 10;
+  if (!Number.isFinite(wastePercent) || wastePercent < 0 || wastePercent > 100) {
+    throw new RangeError("Процент запаса должен быть в диапазоне от 0 до 100.");
+  }
   return catalog
     .filter((product) => product && typeof product.id === "string" && typeof product.name === "string")
     .filter((product) => productMatchesTask(product, input.task))

@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types --test tests/*.test.ts && tsc --noEmit -p tsconfig.tests.json"
   },
   "dependencies": {
     "lucide-react": "^1.63.0",
