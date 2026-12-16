@@ -8,7 +8,8 @@
   },
   "include": [
     "tests/**/*.ts",
-    "src/core/**/*.ts",
+    "src/core/calculateMaterials.ts",
+    "src/core/calculateEstimate.ts",
     "src/types/**/*.ts"
   ]
 }

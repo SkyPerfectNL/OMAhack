@@ -168,9 +168,11 @@ function App() {
   const [planError, setPlanError] = useState<string | null>(null);
 
   const updateDraft = (patch: Partial<ProjectDraft>) => {
+    setProjectPlan(null);
     setDraft((current) => ({ ...current, ...patch }));
   };
   const updateRoom = (patch: Partial<ProjectDraft['room']>) => {
+    setProjectPlan(null);
     setDraft((current) => ({ ...current, room: { ...current.room, ...patch } }));
   };
   const openWizard = (step: WizardStep = 'task') => {
@@ -263,11 +265,19 @@ function App() {
     setIsDownloaded(true);
   };
 
+  const projectTitle = draft.task === null
+    ? 'Новый проект'
+    : draft.task === 'bathroom'
+      ? 'Ремонт ванной комнаты'
+      : taskLabel(draft.task);
+  const roomSummary = `${roomKindLabel(draft.room.kind)} · ${formatNumber(floorM2)} м²`;
+  const selectedStyle = styleLabel(draft.style, draft.customStyle);
+
   const pageTitle = screen === 'wizard'
     ? 'Настройка проекта'
     : screen === 'result'
-      ? 'Параметры проекта'
-      : 'Ремонт ванной комнаты';
+      ? 'Результат расчёта'
+      : projectTitle;
 
   return (
     <div className="app-shell">
@@ -305,11 +315,11 @@ function App() {
           <div className="top-actions">
             <button className="icon-button" type="button" aria-label="Поиск"><Search size={18} /></button>
             <button className="icon-button notification" type="button" aria-label="Уведомления"><Bell size={18} /><i /></button>
-            <div className="top-profile"><div className="avatar">АК</div><ChevronDown size={14} /></div>
+            <div className="top-profile"><div className="avatar">П</div><ChevronDown size={14} /></div>
           </div>
         </header>
 
-        {screen === 'dashboard' && <ProjectDashboard activeTab={activeTab} isDownloaded={isDownloaded} onDownload={handleDownload} onOpenWizard={openWizard} onTabChange={setActiveTab} onToggleStages={() => setShowAllStages(!showAllStages)} showAllStages={showAllStages} />}
+        {screen === 'dashboard' && <ProjectDashboard activeTab={activeTab} isDownloaded={isDownloaded} onDownload={handleDownload} onOpenWizard={openWizard} onTabChange={setActiveTab} onToggleStages={() => setShowAllStages(!showAllStages)} projectPlan={projectPlan} projectTitle={projectTitle} roomSummary={roomSummary} selectedStyle={selectedStyle} showAllStages={showAllStages} />}
 
         {screen === 'wizard' && (
           <div className="page-wrap wizard-page">

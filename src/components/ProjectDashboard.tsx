@@ -1,3 +1,5 @@
+import type { ProjectPlan } from "../types/project";
+
 import {
   ArrowRight,
   CalendarDays,
@@ -23,6 +25,10 @@ interface ProjectDashboardProps {
   onOpenWizard: (step?: WizardStep) => void;
   onTabChange: (tab: string) => void;
   onToggleStages: () => void;
+  projectPlan: ProjectPlan | null;
+  projectTitle: string;
+  roomSummary: string;
+  selectedStyle: string;
   showAllStages: boolean;
 }
 
@@ -30,6 +36,14 @@ const bathroomImage =
   "https://images.pexels.com/photos/7546608/pexels-photo-7546608.jpeg?auto=compress&cs=tinysrgb&h=650&w=940";
 const roomImage =
   "https://images.pexels.com/photos/7166624/pexels-photo-7166624.jpeg?auto=compress&cs=tinysrgb&h=650&w=940";
+
+function formatMoney(value: number): string {
+  return new Intl.NumberFormat("ru-BY", {
+    style: "currency",
+    currency: "BYN",
+    maximumFractionDigits: 2,
+  }).format(value);
+}
 
 const stages = [
   { number: "01", title: "Подготовка помещения", date: "Перед началом работ", status: "next" },
@@ -46,15 +60,32 @@ export function ProjectDashboard({
   onOpenWizard,
   onTabChange,
   onToggleStages,
+  projectPlan,
+  projectTitle,
+  roomSummary,
+  selectedStyle,
   showAllStages,
 }: ProjectDashboardProps) {
+  const confirmedTotal = projectPlan?.estimate.total ?? null;
+  const indicativeTotal = projectPlan?.estimate.indicativeSubtotal ?? null;
+  const costLabel = confirmedTotal !== null
+    ? formatMoney(confirmedTotal)
+    : indicativeTotal !== null
+      ? `≈ ${formatMoney(indicativeTotal)}`
+      : "Нет сметы";
+  const costNote = confirmedTotal !== null
+    ? "Стоимость по подтверждённым данным"
+    : indicativeTotal !== null
+      ? "Ориентир, цену нужно проверить"
+      : "Рассчитайте материалы после заполнения параметров";
+
   return (
               <div className="page-wrap">
                 <section className="hero-heading">
                   <div>
                     <div className="eyebrow"><span className="orange-dot" /> ЧЕРНОВИК ПРОЕКТА</div>
-                    <h1>Ремонт ванной комнаты</h1>
-                    <p>Ванная комната · размеры уточняются</p>
+                    <h1>{projectTitle}</h1>
+                    <p>{roomSummary}</p>
                   </div>
                   <div className="hero-actions">
                     <button className="outline-button" onClick={onDownload} type="button">
@@ -73,8 +104,8 @@ export function ProjectDashboard({
                   </div>
                   <div className="summary-card">
                     <div className="summary-label"><WalletCards size={17} /> Стоимость проекта</div>
-                    <strong className="summary-price">Нет сметы</strong>
-                    <span className="summary-note">Рассчитайте материалы после заполнения параметров</span>
+                    <strong className="summary-price">{costLabel}</strong>
+                    <span className="summary-note">{costNote}</span>
                     <button className="text-link" onClick={() => onOpenWizard('task')} type="button">Рассчитать проект <ArrowRight size={14} /></button>
                   </div>
                   <div className="summary-card specialist-card">
@@ -112,9 +143,9 @@ export function ProjectDashboard({
                   </section>
     
                   <aside className="right-column">
-                    <div className="image-card"><img src={roomImage} alt="Демонстрационный интерьер ванной комнаты" /><div className="image-card-overlay"><span>Ваш проект</span><strong>Ванная комната</strong><div><span>4,5 м²</span><span>•</span><span>Современный стиль</span></div></div></div>
+                    <div className="image-card"><img src={roomImage} alt="Демонстрационный интерьер ванной комнаты" /><div className="image-card-overlay"><span>Ваш проект</span><strong>{projectTitle}</strong><div><span>{roomSummary}</span><span>•</span><span>{selectedStyle}</span></div></div></div>
                     <div className="next-step-card"><div className="next-icon"><Clock3 size={17} /></div><div><span>Следующий шаг</span><strong>Уточнить параметры</strong><p>Добавьте размеры помещения для будущего расчёта</p></div><button onClick={() => onOpenWizard('params')} aria-label="Добавить замеры" type="button"><ArrowRight size={17} /></button></div>
-                    <div className="materials-card"><div className="section-heading compact"><h3>Материалы</h3><button className="text-link" onClick={() => onOpenWizard('task')} type="button">Подобрать <ArrowRight size={14} /></button></div><div className="materials-empty"><Package size={22} /><span>Заполните параметры проекта, чтобы увидеть подходящие товары из каталога OMA.</span></div></div>
+                    <div className="materials-card"><div className="section-heading compact"><h3>Материалы</h3><button className="text-link" onClick={() => onOpenWizard('task')} type="button">Подобрать <ArrowRight size={14} /></button></div><div className="materials-empty"><Package size={22} /><span>{projectPlan ? "Подборка и расчёт уже сформированы. Откройте результат мастера, чтобы посмотреть позиции." : "Заполните параметры проекта, чтобы увидеть подходящие товары из каталога OMA."}</span></div></div>
                   </aside>
                 </div>
                 <div className="tip-banner"><div className="tip-icon"><Sparkles size={18} /></div><div><strong>Сделайте проект ещё удобнее</strong><span>Добавьте замеры помещения, чтобы подготовить основу для расчёта материалов.</span></div><button className="outline-button" onClick={() => onOpenWizard('params')} type="button">Добавить замеры <Plus size={15} /></button></div>
