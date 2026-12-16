@@ -118,13 +118,11 @@ export function ProjectCalculation({ plan }: ProjectCalculationProps) {
                   </div>
                   <div className="wizard-calculation-material-price">
                     <strong>
-                      {item.totalPrice !== null
-                        ? formatMoney(item.totalPrice, plan.estimate.currency)
-                        : item.totalPriceMin !== null && item.totalPriceMax !== null
-                          ? item.totalPriceMin === item.totalPriceMax
-                            ? formatMoney(item.totalPriceMin, plan.estimate.currency)
-                            : `${formatMoney(item.totalPriceMin, plan.estimate.currency)} – ${formatMoney(item.totalPriceMax, plan.estimate.currency)}`
-                          : "Нет суммы"}
+                      {item.totalPriceMin !== null && item.totalPriceMax !== null
+                        ? item.totalPriceMin === item.totalPriceMax
+                          ? formatMoney(item.totalPriceMin, plan.estimate.currency)
+                          : `${formatMoney(item.totalPriceMin, plan.estimate.currency)} – ${formatMoney(item.totalPriceMax, plan.estimate.currency)}`
+                        : "Нет суммы"}
                     </strong>
                     <span>за позицию</span>
                   </div>
